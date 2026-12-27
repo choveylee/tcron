@@ -303,7 +303,11 @@ func (job *cronJob) Run() {
 		defer cancel()
 
 		acquired, err := job.redisClient.SetNX(acquireCtx, job.name, token, job.lockTtl).Result()
-		defer releaseSingletonLock(ctx, job, token, acquired)
+		// A transport error can hide a successful SET. Only a definitive
+		// contention result rules out ownership and needs no cleanup.
+		if acquired || err != nil {
+			defer releaseSingletonLock(ctx, job, token, acquired)
+		}
 		acquireTimedOut := acquireCtx.Err() != nil
 		cancel()
 
